@@ -1,0 +1,37 @@
+export interface PublicQuestion {
+  id: string;
+  promptText: string;
+  inputType: "CHIPS" | "TEXT" | "SINGLE_SELECT";
+  options: string[];
+  sortOrder: number;
+  isRequired: boolean;
+}
+
+export interface PublicBusinessData {
+  id: string;
+  name: string;
+  slug: string;
+  category: string;
+  address: string | null;
+  location: string;
+  logoUrl: string | null;
+  primaryColor: string;
+  secondaryColor: string;
+  googleReviewUrl: string | null;
+  settings: {
+    draftCount: number;
+    allowCustomEdit: boolean;
+    showKeywordsHint: boolean;
+  } | null;
+  feedbackQuestions: PublicQuestion[];
+}
+
+export interface GeneratedDraftItem {
+  id: string;
+  draftIndex: number;
+  draftText: string;
+  editedText: string | null;
+  isSelected: boolean;
+}
+
+export type CustomerStep = 1 | 2;

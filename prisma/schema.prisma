@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum QuestionInputType {
+  CHIPS
+  TEXT
+  SINGLE_SELECT
+}
+
+enum UsageEventType {
+  QR_SCAN
+  SESSION_STARTED
+  RATING_SELECTED
+  ANSWERS_SUBMITTED
+  DRAFTS_GENERATED
+  DRAFT_SELECTED
+  DRAFT_EDITED
+  DRAFT_COPIED
+  CONTINUE_CLICKED
+  GOOGLE_REDIRECTED
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  BUSINESS_OWNER
+  BUSINESS_STAFF
+}
+
+model Business {
+  id              String   @id @default(uuid())
+  name            String
+  slug            String   @unique
+  category        String
+  address         String?
+  location        String
+  logoUrl         String?  @map("logo_url")
+  primaryColor    String   @default("#111827") @map("primary_color")
+  secondaryColor  String   @default("#F3F4F6") @map("secondary_color")
+  googleReviewUrl String?  @map("google_review_url")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  settings          BusinessSetting?
+  qrCodes           QrCode[]
+  keywords          BusinessKeyword[]
+  feedbackQuestions FeedbackQuestion[]
+  feedbackSessions  FeedbackSession[]
+  feedbackAnswers   FeedbackAnswer[]
+  reviewDrafts      ReviewDraft[]
+  usageLogs         UsageLog[]
+  adminUsers        AdminUser[]
+
+  @@index([isActive])
+  @@map("businesses")
+}
+
+model BusinessSetting {
+  id               String   @id @default(uuid())
+  businessId       String   @unique @map("business_id")
+  aiTone           String   @default("natural_warm") @map("ai_tone")
+  aiProvider       String   @default("auto") @map("ai_provider")
+  language         String   @default("en") @map("language")
+  contextSummary   String?  @map("context_summary")
+  draftCount       Int      @default(4) @map("draft_count")
+  maxDraftLength   Int      @default(400) @map("max_draft_length")
+  allowCustomEdit  Boolean  @default(true) @map("allow_custom_edit")
+  showKeywordsHint Boolean  @default(true) @map("show_keywords_hint")
+  maxDraftRegens   Int      @default(3) @map("max_draft_regens")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("business_settings")
+}
+
+model QrCode {
+  id           String   @id @default(uuid())
+  businessId   String   @map("business_id")
+  code         String   @unique
+  label        String
+  locationHint String?  @map("location_hint")
+  scanCount    Int      @default(0) @map("scan_count")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  business         Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  feedbackSessions FeedbackSession[]
+  usageLogs        UsageLog[]
+
+  @@index([businessId, isActive])
+  @@map("qr_codes")
+}
+
+model BusinessKeyword {
+  id          String   @id @default(uuid())
+  businessId  String   @map("business_id")
+  keyword     String
+  categoryTag String?  @map("category_tag")
+  weight      Int      @default(1)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, keyword])
+  @@index([businessId, isActive])
+  @@map("business_keywords")
+}
+
+model FeedbackQuestion {
+  id          String            @id @default(uuid())
+  businessId  String            @map("business_id")
+  promptText  String            @map("prompt_text")
+  inputType   QuestionInputType @default(CHIPS) @map("input_type")
+  optionsJson String?           @map("options_json")
+  sortOrder   Int               @default(0) @map("sort_order")
+  isRequired  Boolean           @default(false) @map("is_required")
+  isActive    Boolean           @default(true) @map("is_active")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  business Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  answers  FeedbackAnswer[]
+
+  @@index([businessId, isActive, sortOrder])
+  @@map("feedback_questions")
+}
+
+model FeedbackSession {
+  id                 String    @id @default(uuid())
+  businessId         String    @map("business_id")
+  qrCodeId           String?   @map("qr_code_id")
+  rating             Int?
+  freeTextNote       String?   @map("free_text_note")
+  copiedToClipboard  Boolean   @default(false) @map("copied_to_clipboard")
+  redirectedToGoogle Boolean   @default(false) @map("redirected_to_google")
+  redirectedAt       DateTime? @map("redirected_at")
+  userAgentHash      String?   @map("user_agent_hash")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  business     Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  qrCode       QrCode?          @relation(fields: [qrCodeId], references: [id], onDelete: SetNull)
+  answers      FeedbackAnswer[]
+  reviewDrafts ReviewDraft[]
+  usageLogs    UsageLog[]
+
+  @@index([businessId, createdAt])
+  @@index([businessId, redirectedToGoogle, createdAt])
+  @@index([rating, createdAt])
+  @@index([qrCodeId])
+  @@map("feedback_sessions")
+}
+
+model FeedbackAnswer {
+  id          String   @id @default(uuid())
+  businessId  String   @map("business_id")
+  sessionId   String   @map("session_id")
+  questionId  String   @map("question_id")
+  answerValue String   @map("answer_value")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  business Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  session  FeedbackSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question FeedbackQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, questionId])
+  @@index([businessId, sessionId])
+  @@map("feedback_answers")
+}
+
+model ReviewDraft {
+  id         String   @id @default(uuid())
+  businessId String   @map("business_id")
+  sessionId  String   @map("session_id")
+  draftIndex Int      @map("draft_index")
+  draftText  String   @map("draft_text")
+  editedText String?  @map("edited_text")
+  isSelected Boolean  @default(false) @map("is_selected")
+  modelUsed  String?  @map("model_used")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  business Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  session  FeedbackSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, draftIndex])
+  @@index([businessId, sessionId])
+  @@map("review_drafts")
+}
+
+model UsageLog {
+  id           String         @id @default(uuid())
+  businessId   String         @map("business_id")
+  qrCodeId     String?        @map("qr_code_id")
+  sessionId    String?        @map("session_id")
+  eventType    UsageEventType @map("event_type")
+  metadataJson String?        @map("metadata_json")
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  business Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  qrCode   QrCode?          @relation(fields: [qrCodeId], references: [id], onDelete: SetNull)
+  session  FeedbackSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, eventType, createdAt])
+  @@index([sessionId, eventType])
+  @@map("usage_logs")
+}
+
+model AdminUser {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  name         String
+  role         AdminRole @default(BUSINESS_OWNER)
+  businessId   String?   @map("business_id")
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  business Business? @relation(fields: [businessId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, isActive])
+  @@map("admin_users")
+}
