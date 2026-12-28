@@ -39,7 +39,6 @@ function getInitials(name: string): string {
 export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
   const [step, setStep] = useState<CustomerStep>(1);
   const [rating, setRating] = useState<number | null>(null);
-  const [freeTextNote, setFreeTextNote] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<GeneratedDraftItem[]>([]);
   const [selectedDraftId, setSelectedDraftId] = useState<string | null>(null);
@@ -54,7 +53,7 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
     "--brand-secondary": business.secondaryColor || "#F9FAFB",
   } as CSSProperties;
 
-  async function loadSuggestions(noteOverride?: string) {
+  async function loadSuggestions() {
     if (!rating) {
       setError("Please select a star rating.");
       return;
@@ -85,7 +84,6 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
         setSessionId(activeSessionId);
       }
 
-      const note = (noteOverride ?? freeTextNote).trim();
       const draftRes = await fetch(
         `/api/public/sessions/${activeSessionId}/drafts`,
         {
@@ -93,7 +91,7 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             rating,
-            freeTextNote: note || null,
+            freeTextNote: null,
             answers: [],
           }),
         }
@@ -104,7 +102,7 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
         error?: string;
       };
       if (!draftRes.ok || !draftJson.drafts || draftJson.drafts.length === 0) {
-        throw new Error(draftJson.error ?? "Unable to generate suggestions");
+        throw new Error(draftJson.error ?? "Unable to load review examples");
       }
 
       setDrafts(draftJson.drafts);
@@ -242,7 +240,7 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
                 type="button"
                 className="sq-btn-primary"
                 disabled={rating === null || loading}
-                onClick={() => loadSuggestions()}
+                onClick={loadSuggestions}
               >
                 {loading ? "Loading..." : "Continue"}
               </button>
@@ -250,7 +248,7 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
           </section>
         )}
 
-        {/* SCREEN 2: FOUR REVIEW SUGGESTIONS */}
+        {/* SCREEN 2: FOUR READY-MADE EDITABLE REVIEW EXAMPLES */}
         {step === 2 && (
           <section aria-labelledby="suggestions-heading">
             <div className="sq-top-bar">
@@ -274,26 +272,7 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
               </button>
             </div>
 
-            <div className="sq-note-box">
-              <input
-                type="text"
-                className="sq-input"
-                value={freeTextNote}
-                onChange={(e) => setFreeTextNote(e.target.value)}
-                placeholder="Briefly describe your experience (optional)"
-                aria-label="Briefly describe your experience"
-              />
-              <button
-                type="button"
-                className="sq-btn-secondary"
-                disabled={loading}
-                onClick={() => loadSuggestions()}
-              >
-                {loading ? "..." : "Update"}
-              </button>
-            </div>
-
-            <div className="sq-draft-list" role="radiogroup" aria-label="Review suggestions">
+            <div className="sq-draft-list" role="radiogroup" aria-label="Review writing examples">
               {drafts.map((draft, idx) => {
                 const isSelected = draft.id === selectedDraftId;
                 return (
@@ -357,7 +336,7 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
                 disabled={loading}
                 onClick={handleContinueToGoogle}
               >
-                {loading ? "Opening..." : "Continue to Google"}
+                {loading ? "Opening..." : "Copy and Continue to Google"}
               </button>
             </div>
 

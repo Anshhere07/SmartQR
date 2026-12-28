@@ -58,7 +58,7 @@ describe("Phase 4: Customer-Facing SmartQR Workflow", () => {
     await prisma.$disconnect();
   });
 
-  it("returns 4 editable writing starters when no customer note is provided yet", async () => {
+  it("returns 4 ready-made editable examples without incomplete placeholders", async () => {
     const session = await createFeedbackSession({ businessSlug: "veda-clothing" });
     const starterRes = await submitFeedbackAndGenerateDrafts(session.id, {
       rating: 4,
@@ -69,8 +69,12 @@ describe("Phase 4: Customer-Facing SmartQR Workflow", () => {
     expect(starterRes.drafts.length).toBe(4);
     const texts = new Set(starterRes.drafts.map((d) => d.draftText));
     expect(texts.size).toBe(4);
-    // Starters should contain placeholders rather than fabricated claims
-    expect(starterRes.drafts[0].draftText).toContain("[");
+    // Must not contain incomplete [bracket] placeholders
+    for (const draft of starterRes.drafts) {
+      expect(draft.draftText).not.toContain("[");
+      expect(draft.draftText).not.toContain("]");
+      expect(draft.draftText).toContain("Veda Clothing");
+    }
   });
 
   it("runs complete workflow for Veda Clothing (with decoded Google URL)", async () => {

@@ -30,47 +30,47 @@ function formatExperienceDetails(ctx: DraftGenerationContext): string[] {
 }
 
 /**
- * Editable writing starters when the customer has not yet added details.
- * Never invents products, services, gender, or fabricated experiences.
+ * Ready-made, editable review-writing examples using verified business metadata only.
+ * Never uses incomplete bracket placeholders, gender assumptions, or fabricated claims.
  */
-function buildEditableStarters(ctx: DraftGenerationContext): string[] {
+function buildReadyMadeExamples(ctx: DraftGenerationContext): string[] {
   const locationSuffix = ctx.businessLocation ? ` in ${ctx.businessLocation}` : "";
 
   if (ctx.rating >= 4) {
     return [
       // 1. Natural and conversational
-      `I visited ${ctx.businessName}${locationSuffix} recently. What stood out most to me was [share what you liked].`,
+      `Visited ${ctx.businessName}${locationSuffix} and had a ${ctx.rating === 5 ? "great" : "good"} experience.`,
       // 2. Short and simple
-      `${ctx.rating}/5 at ${ctx.businessName}. [Add a quick note about your visit].`,
+      `${ctx.rating}/5 stars for ${ctx.businessName}.`,
       // 3. Detailed and descriptive
-      `Visited ${ctx.businessName}${locationSuffix} (${ctx.businessCategory}). My experience with [mention what you explored] was [describe how it went].`,
+      `Stopped by ${ctx.businessName}${locationSuffix} (${ctx.businessCategory}) and rated the visit ${ctx.rating} out of 5.`,
       // 4. Friendly and enthusiastic
-      `Had a ${ctx.rating}-star visit to ${ctx.businessName}! Really appreciated [mention a highlight from your visit].`,
+      `Pleasant ${ctx.rating}-star visit to ${ctx.businessName}${locationSuffix}!`,
     ];
   }
 
   if (ctx.rating === 3) {
     return [
       // 1. Natural and conversational
-      `I visited ${ctx.businessName}${locationSuffix} and had an okay experience (${ctx.rating}/5). [Share what went well or could be better].`,
+      `Visited ${ctx.businessName}${locationSuffix} and had an okay experience (${ctx.rating}/5).`,
       // 2. Short and simple
-      `3/5 visit to ${ctx.businessName}. [Add a brief note about your experience].`,
+      `3/5 stars for ${ctx.businessName}.`,
       // 3. Detailed and descriptive
-      `Visited ${ctx.businessName}${locationSuffix} (${ctx.businessCategory}). Overall it was mixed because [describe your experience].`,
+      `Stopped by ${ctx.businessName}${locationSuffix} (${ctx.businessCategory}) and rated the visit 3 out of 5.`,
       // 4. Friendly and constructive
-      `Stopped by ${ctx.businessName} recently. Sharing honest feedback: [mention what stood out or could improve].`,
+      `Average overall visit to ${ctx.businessName}${locationSuffix}.`,
     ];
   }
 
   return [
     // 1. Natural and conversational
-    `I visited ${ctx.businessName}${locationSuffix} and my experience did not meet expectations (${ctx.rating}/5). [Share what happened].`,
+    `Visited ${ctx.businessName}${locationSuffix} and the experience did not meet expectations (${ctx.rating}/5).`,
     // 2. Short and simple
-    `${ctx.rating}/5 at ${ctx.businessName}. [Add a brief note about the issue].`,
+    `${ctx.rating}/5 stars for ${ctx.businessName}.`,
     // 3. Detailed and descriptive
-    `Visited ${ctx.businessName}${locationSuffix} (${ctx.businessCategory}). Leaving honest feedback regarding [describe what fell short].`,
+    `Stopped by ${ctx.businessName}${locationSuffix} (${ctx.businessCategory}) and rated the visit ${ctx.rating} out of 5.`,
     // 4. Constructive
-    `My recent visit to ${ctx.businessName} was disappointing because [share details]. Hope this feedback helps.`,
+    `Recent visit to ${ctx.businessName}${locationSuffix} fell short of expectations.`,
   ];
 }
 
@@ -81,7 +81,7 @@ function buildEditableStarters(ctx: DraftGenerationContext): string[] {
 function buildGroundedFallbackDrafts(ctx: DraftGenerationContext): string[] {
   const details = formatExperienceDetails(ctx);
   if (details.length === 0) {
-    return buildEditableStarters(ctx);
+    return buildReadyMadeExamples(ctx);
   }
 
   const detailSummary = details.join(", ");
