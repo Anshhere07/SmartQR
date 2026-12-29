@@ -41,19 +41,29 @@ export async function listBusinesses(scopedBusinessId: string | null) {
 }
 
 export async function getBusinessById(businessId: string) {
-  const business = await prisma.business.findUnique({
-    where: { id: businessId },
-    include: {
-      settings: true,
-      keywords: { where: { isActive: true }, orderBy: { weight: "desc" } },
-      feedbackQuestions: { orderBy: { sortOrder: "asc" } },
-      qrCodes: { orderBy: { createdAt: "desc" } },
-    },
-  });
+  const [business, suggestionUsageCount] = await Promise.all([
+    prisma.business.findUnique({
+      where: { id: businessId },
+      include: {
+        settings: true,
+        keywords: { orderBy: [{ isActive: "desc" }, { weight: "desc" }] },
+        feedbackQuestions: { orderBy: { sortOrder: "asc" } },
+        qrCodes: { orderBy: { createdAt: "desc" } },
+        keywordRefreshLogs: {
+          orderBy: { executedAt: "desc" },
+          take: 5,
+        },
+        reviewTemplates: {
+          orderBy: { createdAt: "desc" },
+        },
+      },
+    }),
+    prisma.suggestionUsage.count({ where: { businessId } }),
+  ]);
   if (!business) {
     throw new NotFoundError("Business not found");
   }
-  return business;
+  return { ...business, suggestionUsageCount };
 }
 
 /**
@@ -201,11 +211,13 @@ export async function addBusinessKeyword(
       keyword: input.keyword,
       categoryTag: input.categoryTag ?? null,
       weight: input.weight ?? 1,
+      isApproved: input.isApproved ?? true,
       isActive: input.isActive ?? true,
     },
     update: {
       categoryTag: input.categoryTag ?? undefined,
       weight: input.weight ?? undefined,
+      isApproved: input.isApproved ?? undefined,
       isActive: input.isActive ?? true,
     },
   });
@@ -241,6 +253,8 @@ export async function updateBusinessKeyword(
       categoryTag:
         input.categoryTag !== undefined ? input.categoryTag : existing.categoryTag,
       weight: input.weight ?? existing.weight,
+      isApproved:
+        input.isApproved !== undefined ? input.isApproved : existing.isApproved,
       isActive: input.isActive !== undefined ? input.isActive : existing.isActive,
     },
   });

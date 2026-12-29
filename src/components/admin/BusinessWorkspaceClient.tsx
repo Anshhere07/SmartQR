@@ -41,8 +41,23 @@ interface BusinessData {
     keyword: string;
     categoryTag: string | null;
     weight: number;
+    isApproved: boolean;
     isActive: boolean;
   }>;
+  keywordRefreshLogs?: Array<{
+    id: string;
+    status: string;
+    addedCount: number;
+    updatedCount: number;
+    skippedCount: number;
+    disabledCount: number;
+    totalApproved: number;
+    shortfallFlag: boolean;
+    notes: string | null;
+    executedAt: string | Date;
+    nextScheduledAt: string | Date;
+  }>;
+  suggestionUsageCount?: number;
   feedbackQuestions: Array<{
     id: string;
     promptText: string;
@@ -273,6 +288,43 @@ export function BusinessWorkspaceClient({ initialBusiness, isSuperAdmin }: Props
       setKwText("");
       setKwTag("");
       notify("Keyword saved.");
+    } catch (err) {
+      fail(err);
+    }
+  }
+
+  async function toggleKeywordActive(keywordId: string, nextActive: boolean) {
+    try {
+      const res = await fetch(`/api/admin/businesses/${biz.id}/keywords`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keywordId, isActive: nextActive }),
+      });
+      const json = (await res.json()) as {
+        keyword?: BusinessData["keywords"][number];
+        error?: string;
+      };
+      if (!res.ok || !json.keyword) throw new Error(json.error ?? "Failed");
+      setBiz((prev) => ({
+        ...prev,
+        keywords: prev.keywords.map((k) => (k.id === keywordId ? json.keyword! : k)),
+      }));
+      notify(`Keyword ${nextActive ? "enabled" : "disabled"}.`);
+    } catch (err) {
+      fail(err);
+    }
+  }
+
+  async function runKeywordRefreshNow() {
+    try {
+      const res = await fetch(
+        `/api/cron/refresh-keywords?businessId=${encodeURIComponent(biz.id)}`,
+        { method: "POST" }
+      );
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Refresh failed");
+      notify("Keyword library refreshed.");
+      router.refresh();
     } catch (err) {
       fail(err);
     }
@@ -700,8 +752,34 @@ export function BusinessWorkspaceClient({ initialBusiness, isSuperAdmin }: Props
       {tab === "keywords" && (
         <div>
           <div className="adm-note">
-            Keywords provide verified business context only. They are never
-            automatically inserted or stuffed into customer reviews.
+            Keywords provide verified business context only. Approved active keywords:{" "}
+            <strong>{biz.keywords.filter((k) => k.isActive && k.isApproved).length}</strong>{" "}
+            (minimum target: 100) · Total suggestions served:{" "}
+            <strong>{biz.suggestionUsageCount ?? 0}</strong>.
+          </div>
+
+          <div className="adm-card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+              <div>
+                <h2 className="adm-card-title" style={{ marginBottom: 4 }}>Weekly Keyword Refresh Status</h2>
+                {biz.keywordRefreshLogs && biz.keywordRefreshLogs[0] ? (
+                  <p className="adm-subtitle" style={{ margin: 0 }}>
+                    Last refresh: {new Date(biz.keywordRefreshLogs[0].executedAt).toLocaleString()} ·
+                    Next scheduled: {new Date(biz.keywordRefreshLogs[0].nextScheduledAt).toLocaleString()} ·
+                    Status: <strong>{biz.keywordRefreshLogs[0].status}</strong>
+                  </p>
+                ) : (
+                  <p className="adm-subtitle" style={{ margin: 0 }}>No refresh runs logged yet.</p>
+                )}
+              </div>
+              <button
+                type="button"
+                className="adm-btn adm-btn-secondary"
+                onClick={runKeywordRefreshNow}
+              >
+                Run Refresh Now
+              </button>
+            </div>
           </div>
           <form onSubmit={addKeyword} className="adm-card">
             <h2 className="adm-card-title">Add Business Keyword</h2>
@@ -751,6 +829,7 @@ export function BusinessWorkspaceClient({ initialBusiness, isSuperAdmin }: Props
                     <th>Keyword</th>
                     <th>Category</th>
                     <th>Weight</th>
+                    <th>Status</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -761,13 +840,31 @@ export function BusinessWorkspaceClient({ initialBusiness, isSuperAdmin }: Props
                       <td>{kw.categoryTag ?? "—"}</td>
                       <td>{kw.weight}</td>
                       <td>
-                        <button
-                          type="button"
-                          className="adm-btn adm-btn-secondary"
-                          onClick={() => deleteKeyword(kw.id)}
+                        <span
+                          className={`adm-badge ${
+                            kw.isActive && kw.isApproved ? "adm-badge-green" : "adm-badge-gray"
+                          }`}
                         >
-                          Delete
-                        </button>
+                          {kw.isActive ? (kw.isApproved ? "Approved" : "Pending") : "Disabled"}
+                        </span>
+                      </td>
+                      <td>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button
+                            type="button"
+                            className="adm-btn adm-btn-secondary"
+                            onClick={() => toggleKeywordActive(kw.id, !kw.isActive)}
+                          >
+                            {kw.isActive ? "Disable" : "Enable"}
+                          </button>
+                          <button
+                            type="button"
+                            className="adm-btn adm-btn-secondary"
+                            onClick={() => deleteKeyword(kw.id)}
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

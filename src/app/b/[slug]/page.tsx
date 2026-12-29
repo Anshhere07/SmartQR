@@ -1,6 +1,13 @@
 import { notFound } from "next/navigation";
 import { CustomerFlow } from "@/components/customer/CustomerFlow";
-import { getPublicBusinessBySlug, NotFoundError } from "@/lib/services/business.service";
+import {
+  classifyErrorCategory,
+  logServerError,
+} from "@/lib/logging/server-logger";
+import {
+  getPublicBusinessBySlug,
+  NotFoundError,
+} from "@/lib/services/business.service";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +30,14 @@ export default async function BusinessFeedbackEntryPage({
     if (err instanceof NotFoundError) {
       notFound();
     }
+    logServerError({
+      businessSlug: slug,
+      qrCode: qr,
+      operation: "getPublicBusinessBySlug",
+      errorCategory: classifyErrorCategory(err),
+      status: 500,
+      error: err,
+    });
     throw err;
   }
 }

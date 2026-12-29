@@ -123,8 +123,8 @@ export default function HomePage() {
             }}
           >
             <img
-              src="/smartqr-homepage-qr.png"
-              alt="SmartQR Homepage QR Code"
+              src="/magnumcare-homepage-qr.png"
+              alt="MagnumCare SmartQR Homepage QR Code"
               width={200}
               height={200}
               style={{ display: "block", width: "200px", height: "200px" }}
@@ -132,8 +132,8 @@ export default function HomePage() {
           </div>
 
           <a
-            href="/smartqr-homepage-qr.png"
-            download="smartqr-homepage-qr.png"
+            href="/magnumcare-homepage-qr.png"
+            download="magnumcare-homepage-qr.png"
             style={{
               padding: "10px 18px",
               borderRadius: "10px",

@@ -54,6 +54,7 @@ export const createKeywordSchema = z.object({
   keyword: z.string().trim().min(2).max(60),
   categoryTag: z.string().trim().max(50).optional().nullable(),
   weight: z.number().int().min(1).max(10).optional(),
+  isApproved: z.boolean().optional(),
   isActive: z.boolean().optional(),
 });
 

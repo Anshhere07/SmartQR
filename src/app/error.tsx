@@ -3,11 +3,14 @@
 import Link from "next/link";
 
 export default function GlobalError({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const isDev = process.env.NODE_ENV === "development";
+
   return (
     <main
       style={{
@@ -21,7 +24,7 @@ export default function GlobalError({
     >
       <section
         style={{
-          maxWidth: "420px",
+          maxWidth: "440px",
           width: "100%",
           background: "#ffffff",
           border: "1px solid #e5e7eb",
@@ -33,9 +36,30 @@ export default function GlobalError({
         <h1 style={{ fontSize: "20px", fontWeight: 700, margin: "0 0 8px", color: "#111827" }}>
           Something went wrong
         </h1>
-        <p style={{ fontSize: "14px", color: "#4b5563", margin: "0 0 18px", lineHeight: 1.5 }}>
+        <p style={{ fontSize: "14px", color: "#4b5563", margin: "0 0 14px", lineHeight: 1.5 }}>
           We could not load this SmartQR page right now. Please try again.
         </p>
+        {error.digest && (
+          <p style={{ fontSize: "12px", color: "#6b7280", margin: "0 0 14px" }}>
+            Reference ID: <code>{error.digest}</code>
+          </p>
+        )}
+        {isDev && error.message && (
+          <pre
+            style={{
+              textAlign: "left",
+              fontSize: "11px",
+              background: "#fef2f2",
+              color: "#991b1b",
+              padding: "10px",
+              borderRadius: "8px",
+              overflowX: "auto",
+              margin: "0 0 16px",
+            }}
+          >
+            {error.message}
+          </pre>
+        )}
         <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
           <button
             type="button"

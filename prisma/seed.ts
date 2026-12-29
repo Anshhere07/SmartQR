@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { VEDA_CLOTHING_KEYWORDS } from "../src/lib/data/veda-keywords";
 
 const prisma = new PrismaClient();
 
@@ -77,15 +78,7 @@ async function main() {
     },
   });
 
-  const vedaKeywords = [
-    { keyword: "fabric quality", categoryTag: "product", weight: 3 },
-    { keyword: "fitting and sizing", categoryTag: "product", weight: 2 },
-    { keyword: "staff assistance", categoryTag: "service", weight: 3 },
-    { keyword: "collection variety", categoryTag: "product", weight: 2 },
-    { keyword: "store ambiance", categoryTag: "experience", weight: 1 },
-  ];
-
-  for (const kw of vedaKeywords) {
+  for (const kw of VEDA_CLOTHING_KEYWORDS) {
     await prisma.businessKeyword.upsert({
       where: {
         businessId_keyword: {
@@ -93,16 +86,38 @@ async function main() {
           keyword: kw.keyword,
         },
       },
-      update: {},
+      update: {
+        categoryTag: kw.categoryTag,
+        weight: kw.weight,
+        isApproved: true,
+        isActive: true,
+      },
       create: {
         businessId: veda.id,
         keyword: kw.keyword,
         categoryTag: kw.categoryTag,
         weight: kw.weight,
+        isApproved: true,
         isActive: true,
       },
     });
   }
+
+  const nextRefresh = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  await prisma.keywordRefreshLog.create({
+    data: {
+      businessId: veda.id,
+      status: "SUCCESS",
+      addedCount: VEDA_CLOTHING_KEYWORDS.length,
+      updatedCount: 0,
+      skippedCount: 0,
+      disabledCount: 0,
+      totalApproved: VEDA_CLOTHING_KEYWORDS.length,
+      shortfallFlag: false,
+      notes: `Seeded ${VEDA_CLOTHING_KEYWORDS.length} verified fashion retail keywords for Veda Clothing.`,
+      nextScheduledAt: nextRefresh,
+    },
+  });
 
   const existingQuestions = await prisma.feedbackQuestion.count({
     where: { businessId: veda.id },

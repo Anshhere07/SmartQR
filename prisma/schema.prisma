@@ -50,12 +50,15 @@ model Business {
   settings          BusinessSetting?
   qrCodes           QrCode[]
   keywords          BusinessKeyword[]
-  feedbackQuestions FeedbackQuestion[]
-  feedbackSessions  FeedbackSession[]
-  feedbackAnswers   FeedbackAnswer[]
-  reviewDrafts      ReviewDraft[]
-  usageLogs         UsageLog[]
-  adminUsers        AdminUser[]
+  feedbackQuestions  FeedbackQuestion[]
+  feedbackSessions   FeedbackSession[]
+  feedbackAnswers    FeedbackAnswer[]
+  reviewDrafts       ReviewDraft[]
+  reviewTemplates    ReviewTemplate[]
+  suggestionUsages   SuggestionUsage[]
+  keywordRefreshLogs KeywordRefreshLog[]
+  usageLogs          UsageLog[]
+  adminUsers         AdminUser[]
 
   @@index([isActive])
   @@map("businesses")
@@ -70,10 +73,11 @@ model BusinessSetting {
   contextSummary   String?  @map("context_summary")
   draftCount       Int      @default(4) @map("draft_count")
   maxDraftLength   Int      @default(400) @map("max_draft_length")
-  allowCustomEdit  Boolean  @default(true) @map("allow_custom_edit")
-  showKeywordsHint Boolean  @default(true) @map("show_keywords_hint")
-  maxDraftRegens   Int      @default(3) @map("max_draft_regens")
-  createdAt        DateTime @default(now()) @map("created_at")
+  allowCustomEdit   Boolean  @default(true) @map("allow_custom_edit")
+  showKeywordsHint  Boolean  @default(true) @map("show_keywords_hint")
+  maxDraftRegens    Int      @default(3) @map("max_draft_regens")
+  nonRepetitionDays Int      @default(30) @map("non_repetition_days")
+  createdAt         DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -106,14 +110,71 @@ model BusinessKeyword {
   keyword     String
   categoryTag String?  @map("category_tag")
   weight      Int      @default(1)
+  isApproved  Boolean  @default(true) @map("is_approved")
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@unique([businessId, keyword])
-  @@index([businessId, isActive])
+  @@index([businessId, isActive, isApproved])
   @@map("business_keywords")
+}
+
+model ReviewTemplate {
+  id           String   @id @default(uuid())
+  businessId   String   @map("business_id")
+  templateKey  String   @map("template_key")
+  style        String   @default("CONVERSATIONAL")
+  templateText String   @map("template_text")
+  emojiSet     String?  @map("emoji_set")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, templateKey])
+  @@index([businessId, isActive])
+  @@map("review_templates")
+}
+
+model SuggestionUsage {
+  id             String   @id @default(uuid())
+  businessId     String   @map("business_id")
+  sessionId      String?  @map("session_id")
+  visitorHash    String   @map("visitor_hash")
+  templateKey    String   @map("template_key")
+  suggestionHash String   @map("suggestion_hash")
+  emojiCombo     String?  @map("emoji_combo")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, visitorHash, createdAt])
+  @@index([businessId, templateKey, createdAt])
+  @@map("suggestion_usage")
+}
+
+model KeywordRefreshLog {
+  id              String   @id @default(uuid())
+  businessId      String   @map("business_id")
+  status          String   @default("SUCCESS")
+  addedCount      Int      @default(0) @map("added_count")
+  updatedCount    Int      @default(0) @map("updated_count")
+  skippedCount    Int      @default(0) @map("skipped_count")
+  disabledCount   Int      @default(0) @map("disabled_count")
+  totalApproved   Int      @default(0) @map("total_approved")
+  shortfallFlag   Boolean  @default(false) @map("shortfall_flag")
+  notes           String?
+  executedAt      DateTime @default(now()) @map("executed_at")
+  nextScheduledAt DateTime @map("next_scheduled_at")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, executedAt])
+  @@map("keyword_refresh_logs")
 }
 
 model FeedbackQuestion {

@@ -29,9 +29,10 @@ export interface PublicBusinessData {
 export interface GeneratedDraftItem {
   id: string;
   draftIndex: number;
+  style?: string;
+  styleLabel?: string;
   draftText: string;
-  editedText: string | null;
-  isSelected: boolean;
+  wordCount?: number;
+  editedText?: string | null;
+  isSelected?: boolean;
 }
-
-export type CustomerStep = 1 | 2;

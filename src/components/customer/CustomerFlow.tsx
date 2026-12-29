@@ -1,10 +1,8 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
-import { StarRatingInput } from "@/components/customer/StarRatingInput";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { copyTextToClipboard } from "@/components/customer/clipboard";
 import type {
-  CustomerStep,
   GeneratedDraftItem,
   PublicBusinessData,
 } from "@/components/customer/types";
@@ -15,16 +13,22 @@ interface CustomerFlowProps {
   qrCode?: string;
 }
 
-function getStyleLabel(index: number, rating: number | null): string {
-  const labels = [
-    "Natural & Conversational",
-    "Short & Simple",
-    "Detailed & Descriptive",
-    rating !== null && rating <= 3
-      ? "Friendly & Constructive"
-      : "Friendly & Enthusiastic",
-  ];
-  return labels[index] ?? "Natural";
+const VISITOR_STORAGE_KEY = "smartqr_anon_visitor_id";
+
+function getOrCreateVisitorId(): string {
+  if (typeof window === "undefined") return "server-visitor";
+  try {
+    const existing = window.localStorage.getItem(VISITOR_STORAGE_KEY);
+    if (existing && existing.length >= 4) return existing;
+    const created =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `v_${Math.random().toString(36).slice(2)}_${Date.now()}`;
+    window.localStorage.setItem(VISITOR_STORAGE_KEY, created);
+    return created;
+  } catch {
+    return `v_${Date.now()}`;
+  }
 }
 
 function getInitials(name: string): string {
@@ -37,15 +41,16 @@ function getInitials(name: string): string {
 }
 
 export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
-  const [step, setStep] = useState<CustomerStep>(1);
-  const [rating, setRating] = useState<number | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<GeneratedDraftItem[]>([]);
+  const [suggestions, setSuggestions] = useState<GeneratedDraftItem[]>([]);
   const [selectedDraftId, setSelectedDraftId] = useState<string | null>(null);
   const [editedText, setEditedText] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">(
+    "idle"
+  );
   const [googleUrlResult, setGoogleUrlResult] = useState<string | null>(null);
 
   const themeVars = {
@@ -53,72 +58,47 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
     "--brand-secondary": business.secondaryColor || "#F9FAFB",
   } as CSSProperties;
 
-  async function loadSuggestions() {
-    if (!rating) {
-      setError("Please select a star rating.");
-      return;
-    }
-
+  const fetchSuggestions = useCallback(async () => {
     setError(null);
     setCopyStatus("idle");
     setLoading(true);
-
     try {
-      let activeSessionId = sessionId;
-      if (!activeSessionId) {
-        const sessionRes = await fetch("/api/public/sessions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(
-            qrCode ? { qrCode } : { businessSlug: business.slug }
-          ),
-        });
-        const sessionJson = (await sessionRes.json()) as {
-          session?: { id: string };
-          error?: string;
-        };
-        if (!sessionRes.ok || !sessionJson.session) {
-          throw new Error(sessionJson.error ?? "Unable to start review session");
-        }
-        activeSessionId = sessionJson.session.id;
-        setSessionId(activeSessionId);
-      }
-
-      const draftRes = await fetch(
-        `/api/public/sessions/${activeSessionId}/drafts`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            rating,
-            freeTextNote: null,
-            answers: [],
-          }),
-        }
-      );
-
-      const draftJson = (await draftRes.json()) as {
-        drafts?: GeneratedDraftItem[];
+      const visitorId = getOrCreateVisitorId();
+      const res = await fetch("/api/public/suggestions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(qrCode ? { qrCode } : { businessSlug: business.slug }),
+          visitorId,
+        }),
+      });
+      const json = (await res.json()) as {
+        sessionId?: string;
+        suggestions?: GeneratedDraftItem[];
         error?: string;
       };
-      if (!draftRes.ok || !draftJson.drafts || draftJson.drafts.length === 0) {
-        throw new Error(draftJson.error ?? "Unable to load review examples");
+      if (!res.ok || !json.suggestions || json.suggestions.length === 0) {
+        throw new Error(json.error ?? "Unable to load review suggestions");
       }
 
-      setDrafts(draftJson.drafts);
-      setSelectedDraftId(draftJson.drafts[0].id);
-      setEditedText(draftJson.drafts[0].draftText);
-      setStep(2);
+      setSessionId(json.sessionId ?? null);
+      setSuggestions(json.suggestions);
+      setSelectedDraftId(json.suggestions[0].id);
+      setEditedText(json.suggestions[0].draftText);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setLoading(false);
     }
-  }
+  }, [business.slug, qrCode]);
 
-  function handleSelectDraft(draft: GeneratedDraftItem) {
-    setSelectedDraftId(draft.id);
-    setEditedText(draft.editedText ?? draft.draftText);
+  useEffect(() => {
+    void fetchSuggestions();
+  }, [fetchSuggestions]);
+
+  function handleSelectSuggestion(item: GeneratedDraftItem) {
+    setSelectedDraftId(item.id);
+    setEditedText(item.editedText ?? item.draftText);
     setCopyStatus("idle");
   }
 
@@ -137,11 +117,11 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
       return;
     }
     if (!sessionId) {
-      setError("Session expired. Please select your rating again.");
+      setError("Session expired. Please refresh the page.");
       return;
     }
 
-    setLoading(true);
+    setSubmitting(true);
     try {
       const copied = await copyTextToClipboard(finalDraft);
       setCopyStatus(copied ? "copied" : "failed");
@@ -181,113 +161,69 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to continue");
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   }
 
   return (
     <main className="sq-shell" style={themeVars}>
       <div className="sq-card">
-        <div className="sq-progress" aria-label={`Step ${step} of 2`}>
-          <div className="sq-progress-bars">
-            {[1, 2].map((n) => (
-              <div
-                key={n}
-                className={`sq-progress-bar ${n <= step ? "is-active" : ""}`}
-              />
-            ))}
-          </div>
-          <span className="sq-progress-label">Step {step} of 2</span>
+        <div className="sq-brand-header">
+          {business.logoUrl ? (
+            <img
+              src={business.logoUrl}
+              alt={`${business.name} logo`}
+              className="sq-logo-img"
+            />
+          ) : (
+            <div className="sq-logo-monogram" aria-hidden="true">
+              {getInitials(business.name)}
+            </div>
+          )}
+          <h1 className="sq-heading">{business.name}</h1>
+          <p className="sq-subheading">{business.location}</p>
         </div>
 
-        {/* SCREEN 1: STAR RATING */}
-        {step === 1 && (
-          <section aria-labelledby="rating-heading">
-            <div className="sq-brand-header">
-              {business.logoUrl ? (
-                <img
-                  src={business.logoUrl}
-                  alt={`${business.name} logo`}
-                  className="sq-logo-img"
-                />
-              ) : (
-                <div className="sq-logo-monogram" aria-hidden="true">
-                  {getInitials(business.name)}
-                </div>
-              )}
-              <p className="sq-biz-name">{business.name}</p>
-              <h1 id="rating-heading" className="sq-heading">
-                How was your experience?
-              </h1>
-            </div>
+        <div className="sq-top-bar">
+          <p className="sq-subheading" style={{ fontWeight: 600, color: "#111827" }}>
+            Choose &amp; edit a review example
+          </p>
+          <button
+            type="button"
+            className="sq-link-btn"
+            disabled={loading}
+            onClick={() => void fetchSuggestions()}
+          >
+            {loading ? "Loading..." : "More examples"}
+          </button>
+        </div>
 
-            <StarRatingInput
-              value={rating}
-              onChange={(val) => {
-                setRating(val);
-                setError(null);
-              }}
-            />
-
-            {error && (
-              <div role="alert" className="sq-alert-error">
-                {error}
-              </div>
-            )}
-
-            <div className="sq-actions">
-              <button
-                type="button"
-                className="sq-btn-primary"
-                disabled={rating === null || loading}
-                onClick={loadSuggestions}
-              >
-                {loading ? "Loading..." : "Continue"}
-              </button>
-            </div>
-          </section>
-        )}
-
-        {/* SCREEN 2: FOUR READY-MADE EDITABLE REVIEW EXAMPLES */}
-        {step === 2 && (
-          <section aria-labelledby="suggestions-heading">
-            <div className="sq-top-bar">
-              <div>
-                <h1 id="suggestions-heading" className="sq-heading" style={{ fontSize: 18 }}>
-                  Choose &amp; edit a review
-                </h1>
-                <p className="sq-subheading">
-                  {business.name} · {rating}/5 stars
-                </p>
-              </div>
-              <button
-                type="button"
-                className="sq-link-btn"
-                onClick={() => {
-                  setError(null);
-                  setStep(1);
-                }}
-              >
-                Change rating
-              </button>
-            </div>
-
-            <div className="sq-draft-list" role="radiogroup" aria-label="Review writing examples">
-              {drafts.map((draft, idx) => {
-                const isSelected = draft.id === selectedDraftId;
+        {loading && suggestions.length === 0 ? (
+          <p className="sq-subheading" style={{ padding: "18px 0", textAlign: "center" }}>
+            Preparing review writing examples...
+          </p>
+        ) : (
+          <>
+            <div
+              className="sq-draft-list"
+              role="radiogroup"
+              aria-label="Review writing examples"
+            >
+              {suggestions.map((item) => {
+                const isSelected = item.id === selectedDraftId;
                 return (
                   <button
-                    key={draft.id}
+                    key={item.id}
                     type="button"
                     role="radio"
                     aria-checked={isSelected}
                     className={`sq-draft-card ${isSelected ? "is-selected" : ""}`}
-                    onClick={() => handleSelectDraft(draft)}
+                    onClick={() => handleSelectSuggestion(item)}
                   >
                     <div className="sq-draft-style">
-                      {getStyleLabel(idx, rating)}
+                      {item.styleLabel ?? "Writing Example"}
                     </div>
-                    <p className="sq-draft-text">{draft.draftText}</p>
+                    <p className="sq-draft-text">{item.draftText}</p>
                   </button>
                 );
               })}
@@ -296,7 +232,7 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
             <textarea
               id="selected-review-editor"
               name="selectedReview"
-              rows={3}
+              rows={4}
               className="sq-textarea"
               value={editedText}
               onChange={(e) => {
@@ -305,56 +241,57 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
               }}
               aria-label="Edit selected review"
             />
+          </>
+        )}
 
-            {copyStatus === "copied" && (
-              <div role="status" className="sq-alert-success">
-                Your review has been copied. Paste it into Google&apos;s review box and choose your rating there.
-              </div>
-            )}
+        {copyStatus === "copied" && (
+          <div role="status" className="sq-alert-success">
+            Your review has been copied. Paste it into Google&apos;s review box if it matches your experience.
+          </div>
+        )}
 
-            {copyStatus === "failed" && (
-              <div role="alert" className="sq-alert-error">
-                Automatic copy was blocked by your browser. Tap &ldquo;Copy&rdquo; below to copy your review manually before posting on Google.
-              </div>
-            )}
+        {copyStatus === "failed" && (
+          <div role="alert" className="sq-alert-error">
+            Automatic copy was blocked by your browser. Tap &ldquo;Copy&rdquo; below to copy your review manually before posting on Google.
+          </div>
+        )}
 
-            {error && (
-              <div role="alert" className="sq-alert-error">
-                {error}
-              </div>
-            )}
+        {error && (
+          <div role="alert" className="sq-alert-error">
+            {error}
+          </div>
+        )}
 
-            <div className="sq-actions">
-              <button
-                type="button"
-                className="sq-btn-secondary"
-                onClick={handleCopyOnly}
-              >
-                Copy
-              </button>
-              <button
-                type="button"
-                className="sq-btn-primary"
-                disabled={loading}
-                onClick={handleContinueToGoogle}
-              >
-                {loading ? "Opening..." : "Copy and Continue to Google"}
-              </button>
-            </div>
+        <div className="sq-actions">
+          <button
+            type="button"
+            className="sq-btn-secondary"
+            disabled={loading || !editedText.trim()}
+            onClick={handleCopyOnly}
+          >
+            Copy
+          </button>
+          <button
+            type="button"
+            className="sq-btn-primary"
+            disabled={loading || submitting || !editedText.trim()}
+            onClick={handleContinueToGoogle}
+          >
+            {submitting ? "Opening..." : "Copy and Continue to Google"}
+          </button>
+        </div>
 
-            {googleUrlResult && (
-              <div style={{ marginTop: 10, textAlign: "center" }}>
-                <a
-                  href={googleUrlResult}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="sq-link-btn"
-                >
-                  Open Google Reviews directly
-                </a>
-              </div>
-            )}
-          </section>
+        {googleUrlResult && (
+          <div style={{ marginTop: 10, textAlign: "center" }}>
+            <a
+              href={googleUrlResult}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="sq-link-btn"
+            >
+              Open Google Reviews directly
+            </a>
+          </div>
         )}
       </div>
     </main>
