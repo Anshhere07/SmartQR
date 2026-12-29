@@ -144,7 +144,7 @@ describe("Phase 6: Security, Analytics, Pagination & Retention", () => {
       expect(vedaRes.business.id).toBe(vedaId);
       expect(gastroRes.business.id).toBe(gastroId);
       expect(vedaRes.business.googleReviewUrl).toBe(
-        "https://local.google.com/place?placeid=ChIJ_6XViCQYDTkRTgTdwgxiF60&utm_medium=noren&utm_source=gbp&utm_campaign=2026"
+        "https://www.google.com/search?sca_esv=3c4d28883d22f3b8&sxsrf=AKL5yDjJHdZK63w7McaKEy7Uy0tMv-uy3w:1798449635799&q=veda+clothing+reviews&si=AE1YtOqiKPb2pdLXAi8quZ9vbH4aVq_aX8-3H9iFBLpRNK95c_I8QWpRdbsLmpqW6Hm7AfGQRQimGhZybZuspm1chrLj2fflGHOI2jDQlhCZ2Rp1AbjCYdVI7KwBcVE19QUY9VHt3d1K&sa=X&ved=2ahUKEwjSicD94vWYAxUhSGwGHXyXBpsQyNoBKAB6BAgoEAA&ictx=1&biw=1920&bih=991&dpr=1"
       );
       expect(gastroRes.business.googleReviewUrl).toBe(
         "https://g.page/r/gastro-p6/review"

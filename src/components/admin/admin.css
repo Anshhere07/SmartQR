@@ -1,3 +1,8 @@
+.adm-layout,
+.adm-layout * {
+  box-sizing: border-box;
+}
+
 .adm-layout {
   display: flex;
   min-height: 100vh;
@@ -290,7 +295,12 @@
 }
 
 @media (max-width: 768px) {
-  .adm-layout {
+  .adm-layout,
+.adm-layout * {
+  box-sizing: border-box;
+}
+
+.adm-layout {
     flex-direction: column;
   }
   .adm-sidebar {

@@ -612,14 +612,25 @@ export function BusinessWorkspaceClient({ initialBusiness, isSuperAdmin }: Props
                   </tr>
                 </thead>
                 <tbody>
-                  {biz.qrCodes.map((qr) => (
+                  {biz.qrCodes.map((qr) => {
+                    const isVedaPrimaryQr =
+                      biz.slug === "veda-clothing" && qr.code === "veda-main";
+                    const previewSrc = isVedaPrimaryQr
+                      ? "/veda-clothing-google-search-qr.png"
+                      : `/api/admin/businesses/${biz.id}/qr-codes/${qr.id}/download?format=svg&size=128`;
+                    const pngHref = isVedaPrimaryQr
+                      ? "/veda-clothing-google-search-qr.png"
+                      : `/api/admin/businesses/${biz.id}/qr-codes/${qr.id}/download?format=png&size=512`;
+
+                    return (
                     <tr key={qr.id}>
                       <td>
                         <img
-                          src={`/api/admin/businesses/${biz.id}/qr-codes/${qr.id}/download?format=svg&size=128`}
+                          src={previewSrc}
                           alt={qr.label}
                           width={56}
                           height={56}
+                          style={{ objectFit: "contain" }}
                         />
                       </td>
                       <td>
@@ -644,7 +655,12 @@ export function BusinessWorkspaceClient({ initialBusiness, isSuperAdmin }: Props
                       <td>
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                           <a
-                            href={`/api/admin/businesses/${biz.id}/qr-codes/${qr.id}/download?format=png&size=512`}
+                            href={pngHref}
+                            download={
+                              isVedaPrimaryQr
+                                ? "veda-clothing-google-search-qr.png"
+                                : undefined
+                            }
                             className="adm-btn adm-btn-secondary"
                           >
                             PNG
@@ -672,7 +688,8 @@ export function BusinessWorkspaceClient({ initialBusiness, isSuperAdmin }: Props
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

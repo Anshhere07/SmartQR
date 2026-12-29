@@ -294,6 +294,8 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
             </div>
 
             <textarea
+              id="selected-review-editor"
+              name="selectedReview"
               rows={3}
               className="sq-textarea"
               value={editedText}
