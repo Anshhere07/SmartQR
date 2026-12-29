@@ -102,13 +102,6 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
     setCopyStatus("idle");
   }
 
-  async function handleCopyOnly() {
-    const text = editedText.trim();
-    if (!text) return;
-    const copied = await copyTextToClipboard(text);
-    setCopyStatus(copied ? "copied" : "failed");
-  }
-
   async function handleContinueToGoogle() {
     setError(null);
     const finalDraft = editedText.trim();
@@ -252,7 +245,7 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
 
         {copyStatus === "failed" && (
           <div role="alert" className="sq-alert-error">
-            Automatic copy was blocked by your browser. Tap &ldquo;Copy&rdquo; below to copy your review manually before posting on Google.
+            Automatic copy was blocked by your browser. Please select and copy the text in the box above before posting on Google.
           </div>
         )}
 
@@ -263,14 +256,6 @@ export function CustomerFlow({ business, qrCode }: CustomerFlowProps) {
         )}
 
         <div className="sq-actions">
-          <button
-            type="button"
-            className="sq-btn-secondary"
-            disabled={loading || !editedText.trim()}
-            onClick={handleCopyOnly}
-          >
-            Copy
-          </button>
           <button
             type="button"
             className="sq-btn-primary"
