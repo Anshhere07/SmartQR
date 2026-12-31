@@ -184,6 +184,77 @@ const VEDA_PATTERN_POOL: VedaPatternSpec[] = [
   },
 ];
 
+const ORTHO_SERVICES = [
+  "Knee Replacement",
+  "Hip Replacement",
+  "Fracture Care",
+  "Spine Care",
+  "Joint Pain Treatment",
+  "Sports Injury Care",
+  "Pediatric Orthopedic Care",
+] as const;
+
+const ORTHO_KEYWORDS = [
+  "orthopedic surgeon in Shahjahanpur",
+  "joint pain treatment",
+  "fracture care",
+  "knee replacement",
+  "hip replacement",
+  "spine care",
+  "clear diagnosis",
+  "Satyanand Hospital",
+  "smooth recovery",
+] as const;
+
+const ORTHO_PATTERN_POOL: Array<{
+  key: string;
+  style: SuggestionStyle;
+  styleLabel: string;
+  build: (ctx: {
+    name: string;
+    service: string;
+    kw1: string;
+    kw2: string;
+    emoji: string;
+  }) => string;
+}> = [
+  {
+    key: "ortho_simple_v1",
+    style: "NATURAL_SIMPLE",
+    styleLabel: "Natural & Simple",
+    build: ({ name, service, kw1, emoji }) =>
+      `Consulted ${name} at Satyanand Hospital for ${service.toLowerCase()}. Found a very ${kw1} and felt reassured throughout the visit.${emoji ? " " + emoji : ""}`,
+  },
+  {
+    key: "ortho_simple_v2",
+    style: "NATURAL_SIMPLE",
+    styleLabel: "Natural & Simple",
+    build: ({ name, service, kw1, emoji }) =>
+      `Visited ${name} in Shahjahanpur regarding ${service.toLowerCase()}. Great ${kw1} and a straightforward consultation experience.${emoji ? " " + emoji : ""}`,
+  },
+  {
+    key: "ortho_fit_v1",
+    style: "FIT_ALTERATIONS",
+    styleLabel: "Consultation & Care",
+    build: ({ name, service, kw1, kw2, emoji }) =>
+      `Appreciate how patiently ${name} explained the ${service.toLowerCase()} plan. The ${kw1} and ${kw2} made everything easy to understand.${emoji ? " " + emoji : ""}`,
+  },
+  {
+    key: "ortho_outfit_v1",
+    style: "OUTFIT_FOCUSED",
+    styleLabel: "Treatment-Focused",
+    build: ({ name, service, kw1, emoji }) =>
+      `Sought ${service} under ${name} in Shahjahanpur. Reliable ${kw1} with clear medical guidance from start to follow-up.${emoji ? " " + emoji : ""}`,
+  },
+  {
+    key: "ortho_overall_v1",
+    style: "OVERALL_EXPERIENCE",
+    styleLabel: "Overall Experience",
+    build: ({ name, service, kw1, kw2, emoji }) =>
+      `Had a very good experience with ${name} for ${service.toLowerCase()}. Between the ${kw1} and ${kw2}, the care felt dependable and well organized.${emoji ? " " + emoji : ""}`,
+  },
+];
+
 interface GenericPatternSpec {
   key: string;
   style: SuggestionStyle;
@@ -300,6 +371,7 @@ export async function generateNonRepetitiveSuggestions(params: {
   );
 
   const isVeda = business.slug === "veda-clothing";
+  const isDrPradeep = business.slug === "dr-pradeep-kumar-yadav";
   const styles: SuggestionStyle[] = [
     "NATURAL_SIMPLE",
     "FIT_ALTERATIONS",
@@ -384,6 +456,43 @@ export async function generateNonRepetitiveSuggestions(params: {
         text,
         emojiCombo: emoji,
         suggestionHash,
+      });
+    }
+  } else if (isDrPradeep) {
+    for (let i = 0; i < styles.length; i++) {
+      const style = styles[i];
+      const candidates = ORTHO_PATTERN_POOL.filter((p) => p.style === style);
+      const unseen = candidates.filter((c) => !usedTemplateKeys.has(c.key));
+      const pool = unseen.length > 0 ? unseen : candidates;
+      const pattern = pool[(recentUsage.length + i) % pool.length];
+
+      const service = ORTHO_SERVICES[(recentUsage.length + i) % ORTHO_SERVICES.length];
+      const kw1 = ORTHO_KEYWORDS[(recentUsage.length + i * 2) % ORTHO_KEYWORDS.length];
+      const kw2 = ORTHO_KEYWORDS[(recentUsage.length + i * 2 + 3) % ORTHO_KEYWORDS.length];
+
+      let emoji = "";
+      if (i !== 1) {
+        const emojiPool = EMOJI_OPTIONS.filter(
+          (e) => e !== "" && !sessionUsedEmojis.has(e)
+        );
+        emoji = emojiPool[(recentUsage.length + i) % emojiPool.length] ?? "";
+        if (emoji) sessionUsedEmojis.add(emoji);
+      }
+
+      const text = pattern.build({
+        name: business.name,
+        service,
+        kw1,
+        kw2,
+        emoji,
+      });
+      pickedSuggestions.push({
+        style,
+        styleLabel: pattern.styleLabel,
+        templateKey: pattern.key,
+        text,
+        emojiCombo: emoji,
+        suggestionHash: hashValue(text),
       });
     }
   } else {

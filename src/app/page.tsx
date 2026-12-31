@@ -1,153 +1,130 @@
 import Link from "next/link";
+import { prisma } from "@/lib/db/prisma";
+import "./home.css";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+function getInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+export default async function HomePage() {
+  const businesses = await prisma.business.findMany({
+    where: { isActive: true },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      category: true,
+      location: true,
+      logoUrl: true,
+      primaryColor: true,
+    },
+  });
+
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "24px 16px",
-        background: "#f9fafb",
-      }}
-    >
-      <div
-        style={{
-          maxWidth: "820px",
-          width: "100%",
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))",
-          gap: "20px",
-          alignItems: "stretch",
-        }}
-      >
-        <section
-          style={{
-            background: "#ffffff",
-            border: "1px solid #e5e7eb",
-            borderRadius: "16px",
-            padding: "28px",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            textAlign: "center",
-          }}
-        >
-          <h1 style={{ fontSize: "26px", fontWeight: 700, margin: "0 0 8px", color: "#111827" }}>
-            SmartQR
-          </h1>
-          <p
-            style={{
-              fontSize: "14px",
-              color: "#4b5563",
-              margin: "0 0 22px",
-              lineHeight: 1.5,
-            }}
-          >
-            Multi-business QR customer feedback and Google Review assistance platform.
-          </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-            <Link
-              href="/r/veda-clothing"
-              style={{
-                padding: "12px 16px",
-                borderRadius: "10px",
-                background: "#111827",
-                color: "#ffffff",
-                textDecoration: "none",
-                fontWeight: 600,
-                fontSize: "14px",
-              }}
-            >
-              Open Veda Clothing SmartQR
-            </Link>
-            <Link
-              href="/admin/login"
-              style={{
-                padding: "12px 16px",
-                borderRadius: "10px",
-                border: "1px solid #d1d5db",
-                background: "#ffffff",
-                color: "#374151",
-                textDecoration: "none",
-                fontWeight: 600,
-                fontSize: "14px",
-              }}
-            >
-              Admin Dashboard Login
-            </Link>
+    <main className="hm-shell">
+      <div className="hm-container">
+        <header className="hm-topbar">
+          <div>
+            <h1 className="hm-brand">SmartQR</h1>
+            <p className="hm-tagline">
+              Multi-business QR feedback and Google Review assistance platform
+            </p>
           </div>
-        </section>
+          <Link href="/admin/login" className="hm-admin-link">
+            Admin Dashboard
+          </Link>
+        </header>
 
-        <section
-          aria-labelledby="experience-smartqr-heading"
-          style={{
-            background: "#ffffff",
-            border: "1px solid #e5e7eb",
-            borderRadius: "16px",
-            padding: "28px",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            textAlign: "center",
-          }}
-        >
-          <h2
-            id="experience-smartqr-heading"
-            style={{ fontSize: "20px", fontWeight: 700, margin: "0 0 6px", color: "#111827" }}
-          >
-            Experience SmartQR
-          </h2>
-          <p
-            style={{
-              fontSize: "13px",
-              color: "#4b5563",
-              margin: "0 0 16px",
-              lineHeight: 1.45,
-            }}
-          >
-            Scan the QR code to explore the SmartQR experience.
-          </p>
+        <div className="hm-main-grid">
+          <section aria-labelledby="businesses-heading">
+            <div className="hm-section-header">
+              <h2 id="businesses-heading" className="hm-section-title">
+                Active Businesses
+              </h2>
+              <span className="hm-section-count">
+                {businesses.length} {businesses.length === 1 ? "business" : "businesses"}
+              </span>
+            </div>
 
-          <div
-            style={{
-              background: "#ffffff",
-              padding: "16px",
-              borderRadius: "14px",
-              border: "1px solid #e5e7eb",
-              marginBottom: "16px",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <img
-              src="/magnumcare-homepage-qr.png"
-              alt="MagnumCare SmartQR Homepage QR Code"
-              width={200}
-              height={200}
-              style={{ display: "block", width: "200px", height: "200px" }}
-            />
-          </div>
+            {businesses.length === 0 ? (
+              <div className="hm-biz-card">
+                <p className="hm-biz-location">
+                  No active businesses configured yet. Sign in to the Admin Dashboard to add one.
+                </p>
+              </div>
+            ) : (
+              <div className="hm-biz-grid">
+                {businesses.map((biz) => (
+                  <article key={biz.id} className="hm-biz-card">
+                    <div>
+                      <div className="hm-biz-top">
+                        {biz.logoUrl ? (
+                          <img
+                            src={biz.logoUrl}
+                            alt={`${biz.name} logo`}
+                            className="hm-biz-logo"
+                          />
+                        ) : (
+                          <div
+                            className="hm-biz-avatar"
+                            style={{ background: biz.primaryColor || "#111827" }}
+                            aria-hidden="true"
+                          >
+                            {getInitials(biz.name)}
+                          </div>
+                        )}
+                        <div>
+                          <p className="hm-biz-category">{biz.category}</p>
+                          <h3 className="hm-biz-name">{biz.name}</h3>
+                        </div>
+                      </div>
+                      <p className="hm-biz-location" style={{ marginTop: 12 }}>
+                        {biz.location}
+                      </p>
+                    </div>
 
-          <a
-            href="/magnumcare-homepage-qr.png"
-            download="magnumcare-homepage-qr.png"
-            style={{
-              padding: "10px 18px",
-              borderRadius: "10px",
-              background: "#111827",
-              color: "#ffffff",
-              textDecoration: "none",
-              fontWeight: 600,
-              fontSize: "13px",
-              display: "inline-block",
-            }}
-          >
-            Download QR Code
-          </a>
-        </section>
+                    <Link href={`/r/${biz.slug}`} className="hm-biz-cta">
+                      Open SmartQR
+                    </Link>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <aside aria-labelledby="experience-smartqr-heading" className="hm-qr-card">
+            <h2 id="experience-smartqr-heading" className="hm-qr-title">
+              Experience SmartQR
+            </h2>
+            <p className="hm-qr-desc">
+              Scan the QR code to explore the SmartQR experience.
+            </p>
+            <div className="hm-qr-frame">
+              <img
+                src="/magnumcare-homepage-qr.png"
+                alt="MagnumCare SmartQR Homepage QR Code"
+                width={184}
+                height={184}
+                style={{ display: "block", width: "184px", height: "184px" }}
+              />
+            </div>
+            <a
+              href="/magnumcare-homepage-qr.png"
+              download="magnumcare-homepage-qr.png"
+              className="hm-qr-download"
+            >
+              Download QR Code
+            </a>
+          </aside>
+        </div>
       </div>
     </main>
   );

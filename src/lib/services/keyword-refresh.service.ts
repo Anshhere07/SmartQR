@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { DR_PRADEEP_KEYWORDS } from "@/lib/data/dr-pradeep-keywords";
 import { VEDA_CLOTHING_KEYWORDS } from "@/lib/data/veda-keywords";
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -72,9 +73,13 @@ export async function refreshBusinessKeywords(
     seenNormalized.add(norm);
   }
 
-  // Only apply the curated Veda Clothing fashion catalog to Veda Clothing
+  // Apply each business's own verified catalog (never cross-pollinate)
   const verifiedCatalog =
-    business.slug === "veda-clothing" ? VEDA_CLOTHING_KEYWORDS : [];
+    business.slug === "veda-clothing"
+      ? VEDA_CLOTHING_KEYWORDS
+      : business.slug === "dr-pradeep-kumar-yadav"
+        ? DR_PRADEEP_KEYWORDS
+        : [];
 
   for (const entry of verifiedCatalog) {
     const norm = entry.keyword.trim().toLowerCase();

@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { DR_PRADEEP_KEYWORDS } from "../src/lib/data/dr-pradeep-keywords";
 import { VEDA_CLOTHING_KEYWORDS } from "../src/lib/data/veda-keywords";
 
 const prisma = new PrismaClient();
@@ -161,6 +162,94 @@ async function main() {
   }
 
   console.log(`Seeded Veda Clothing (${veda.id}) successfully.`);
+
+  // Seed Business 2: Dr. Pradeep Kumar Yadav (Orthopedic Surgeon, Shahjahanpur)
+  const drPradeep = await prisma.business.upsert({
+    where: { slug: "dr-pradeep-kumar-yadav" },
+    update: {
+      googleReviewUrl:
+        "https://search.google.com/local/writereview?placeid=ChIJy4jtgKi9nzkRoBSWZEIB_YQ",
+      isActive: true,
+    },
+    create: {
+      name: "Dr. Pradeep Kumar Yadav",
+      slug: "dr-pradeep-kumar-yadav",
+      category: "Healthcare / Orthopedic Surgeon",
+      address: "Near Vrindavan Gardens, Azizganj, Shahjahanpur, Uttar Pradesh 242001",
+      location: "Shahjahanpur, Uttar Pradesh, India",
+      logoUrl: null,
+      primaryColor: "#0F766E",
+      secondaryColor: "#F0FDFA",
+      googleReviewUrl:
+        "https://search.google.com/local/writereview?placeid=ChIJy4jtgKi9nzkRoBSWZEIB_YQ",
+      isActive: true,
+      settings: {
+        create: {
+          aiTone: "professional",
+          contextSummary:
+            "Dr. Pradeep Kumar Yadav is a Consultant Orthopedic Surgeon at Satyanand Hospital, Shahjahanpur, specializing in knee & hip replacements, fracture & trauma care, spine care, pediatric orthopedics, deformity correction, and sports injuries (https://www.drpradeepyadavortho.com/).",
+          draftCount: 4,
+          allowCustomEdit: true,
+          showKeywordsHint: true,
+          maxDraftRegens: 5,
+        },
+      },
+    },
+  });
+
+  await prisma.qrCode.upsert({
+    where: { code: "dr-pradeep-main" },
+    update: {},
+    create: {
+      businessId: drPradeep.id,
+      code: "dr-pradeep-main",
+      label: "OPD Reception Desk",
+      locationHint: "Satyanand Hospital, Azizganj",
+      isActive: true,
+    },
+  });
+
+  for (const kw of DR_PRADEEP_KEYWORDS) {
+    await prisma.businessKeyword.upsert({
+      where: {
+        businessId_keyword: {
+          businessId: drPradeep.id,
+          keyword: kw.keyword,
+        },
+      },
+      update: {
+        categoryTag: kw.categoryTag,
+        weight: kw.weight,
+        isApproved: true,
+        isActive: true,
+      },
+      create: {
+        businessId: drPradeep.id,
+        keyword: kw.keyword,
+        categoryTag: kw.categoryTag,
+        weight: kw.weight,
+        isApproved: true,
+        isActive: true,
+      },
+    });
+  }
+
+  await prisma.keywordRefreshLog.create({
+    data: {
+      businessId: drPradeep.id,
+      status: "SUCCESS",
+      addedCount: DR_PRADEEP_KEYWORDS.length,
+      updatedCount: 0,
+      skippedCount: 0,
+      disabledCount: 0,
+      totalApproved: DR_PRADEEP_KEYWORDS.length,
+      shortfallFlag: false,
+      notes: `Seeded ${DR_PRADEEP_KEYWORDS.length} verified orthopedic keywords for Dr. Pradeep Kumar Yadav.`,
+      nextScheduledAt: nextRefresh,
+    },
+  });
+
+  console.log(`Seeded Dr. Pradeep Kumar Yadav (${drPradeep.id}) successfully.`);
 }
 
 main()

@@ -3,6 +3,7 @@ import path from "node:path";
 import { PNG } from "pngjs";
 import jsQR from "jsqr";
 import { describe, expect, it } from "vitest";
+import { DR_PRADEEP_KEYWORDS } from "@/lib/data/dr-pradeep-keywords";
 import { VEDA_CLOTHING_KEYWORDS } from "@/lib/data/veda-keywords";
 import { GET as cronGet } from "@/app/api/cron/refresh-keywords/route";
 import { prisma } from "@/lib/db/prisma";
@@ -141,6 +142,36 @@ describe("MagnumCare Homepage QR, Veda 100+ Keywords & Cron Auth", () => {
       }
     } finally {
       await prisma.business.deleteMany({ where: { id: gastro.id } });
+    }
+  });
+
+  it("validates Dr. Pradeep Kumar Yadav (104 keywords, GMB URL, and isolated orthopedic suggestions)", async () => {
+    expect(DR_PRADEEP_KEYWORDS.length).toBeGreaterThanOrEqual(100);
+    const uniqueKws = new Set(
+      DR_PRADEEP_KEYWORDS.map((k) => k.keyword.trim().toLowerCase())
+    );
+    expect(uniqueKws.size).toBe(DR_PRADEEP_KEYWORDS.length);
+
+    const biz = await prisma.business.findUnique({
+      where: { slug: "dr-pradeep-kumar-yadav" },
+    });
+    expect(biz).not.toBeNull();
+    expect(biz?.googleReviewUrl).toBe(
+      "https://search.google.com/local/writereview?placeid=ChIJy4jtgKi9nzkRoBSWZEIB_YQ"
+    );
+
+    const res = await generateNonRepetitiveSuggestions({
+      businessSlug: "dr-pradeep-kumar-yadav",
+      visitorId: "dr-pradeep-test-visitor",
+    });
+    expect(res.suggestions.length).toBe(4);
+    for (const s of res.suggestions) {
+      const wc = countWords(s.draftText);
+      expect(wc).toBeGreaterThanOrEqual(15);
+      expect(wc).toBeLessThanOrEqual(45);
+      expect(s.draftText).toContain("Dr. Pradeep Kumar Yadav");
+      expect(s.draftText.toLowerCase()).not.toContain("lehenga");
+      expect(s.draftText.toLowerCase()).not.toContain("veda");
     }
   });
 });
